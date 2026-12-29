@@ -5,6 +5,10 @@ use owo_colors::OwoColorize;
 const GITHUB_API_TREE: &str = "https://api.github.com/repos/proto-cli/plugins/contents/";
 
 pub fn search_and_install() {
+    marketplace();
+}
+
+pub fn marketplace() {
     println!(
         "{}",
         "Fetching available plugins...".style(style::Theme::MUTED)
@@ -35,7 +39,7 @@ pub fn search_and_install() {
         .map(|(info, _)| info.name.clone())
         .collect();
 
-    let mut items: Vec<String> = plugin_dirs
+    let items: Vec<String> = plugin_dirs
         .iter()
         .map(|name| {
             let status = if installed_names.contains(name) {
@@ -47,30 +51,19 @@ pub fn search_and_install() {
         })
         .collect();
 
-    items.insert(0, "← Back".to_string());
-
-    let selection = dialoguer::FuzzySelect::with_theme(&dialoguer::theme::ColorfulTheme::default())
-        .with_prompt("Search plugins")
-        .items(&items)
-        .default(0)
-        .interact_opt();
-
-    match selection {
-        Ok(Some(idx)) => {
-            if idx == 0 {
-                return;
+    loop {
+        let mut menu: Vec<String> = items.iter().enumerate().map(|(i, s)| format!("{}  {}", s, plugin_dirs[i])).collect();
+        menu.push("← Back".into());
+        let selection = dialoguer::FuzzySelect::with_theme(&dialoguer::theme::ColorfulTheme::default())
+            .with_prompt("Plugin marketplace · search, select to install/update")
+            .items(&menu).default(0).interact_opt();
+        match selection {
+            Ok(Some(idx)) if idx < plugin_dirs.len() => {
+                if let Err(e) = plugins::install::install_plugin(&plugin_dirs[idx]) {
+                    eprintln!("{}", format!("Error: {}", e).style(style::Theme::ERROR));
+                }
             }
-            let selected = &plugin_dirs[idx - 1];
-            if let Err(e) = plugins::install::install_plugin(selected) {
-                eprintln!("{}", format!("Error: {}", e).style(style::Theme::ERROR));
-            }
-        }
-        Ok(None) => {}
-        Err(e) => {
-            eprintln!(
-                "{}",
-                format!("Selection error: {}", e).style(style::Theme::ERROR)
-            );
+            _ => break,
         }
     }
 }

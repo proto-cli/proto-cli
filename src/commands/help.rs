@@ -57,7 +57,7 @@ fn print_general_help() {
     );
     print_cmd(
         "plugins",
-        "list|search|add|remove|update",
+        "list|marketplace|add|remove|update",
         "Manage proto plugins",
     );
     print_cmd(

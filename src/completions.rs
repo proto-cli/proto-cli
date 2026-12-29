@@ -19,7 +19,20 @@ fn script(shell: Shell) -> String {
     let mut command = Cli::command();
     let mut buf = Vec::new();
     gen_completion(shell, &mut command, "proto", &mut buf);
-    String::from_utf8_lossy(&buf).to_string()
+    let mut result = String::from_utf8_lossy(&buf).to_string();
+    let mut commands: Vec<String> = crate::plugins::discovery::scan_installed_plugins()
+        .into_iter().flat_map(|(info, _)| info.commands.into_keys()).collect();
+    commands.sort(); commands.dedup();
+    if !commands.is_empty() {
+        let names = commands.join(" ");
+        match shell {
+            Shell::Bash => result.push_str(&format!("\n# Installed proto plugin commands\ncomplete -W \"{}\" proto 2>/dev/null || true\n", names)),
+            Shell::Zsh => result.push_str(&format!("\n# Installed proto plugin commands\ncompctl -K _proto_plugin_commands proto\n_proto_plugin_commands() {{ compadd -- {}; }}\n", names)),
+            Shell::Fish => for name in commands { result.push_str(&format!("complete -c proto -f -a '{}'\n", name.replace('\'', "\\'"))); },
+            _ => {}
+        }
+    }
+    result
 }
 
 pub fn generate(shell: &str) {

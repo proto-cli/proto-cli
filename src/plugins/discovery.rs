@@ -28,6 +28,24 @@ pub fn scan_installed_plugins() -> Vec<(PluginInfo, PathBuf)> {
     result
 }
 
+/// Return valid manifests even when the executable is missing, for diagnostics and marketplace state.
+pub fn scan_plugin_manifests() -> Vec<(PluginInfo, PathBuf, bool)> {
+    let root = plugins_dir();
+    let mut result = Vec::new();
+    let Ok(entries) = fs::read_dir(root) else { return result };
+    for entry in entries.flatten().filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false)) {
+        let dir = entry.path();
+        if let Ok(content) = fs::read_to_string(dir.join("plugin.toml")) {
+            if let Ok(manifest) = toml::from_str::<PluginManifest>(&content) {
+                let info = manifest.plugin;
+                let binary = resolve_binary_path(&dir, &info);
+                result.push((info, binary.clone(), binary.is_file()));
+            }
+        }
+    }
+    result
+}
+
 pub fn find_plugin_binary(scope: &str, name: &str) -> Option<PathBuf> {
     let dir = plugin_dir(scope, name);
     if !dir.exists() {
@@ -56,7 +74,7 @@ pub fn find_plugin_for_command(command: &str) -> Option<(PluginInfo, PathBuf)> {
 }
 
 fn resolve_binary_path(plugin_dir: &Path, info: &PluginInfo) -> PathBuf {
-    if let Some((_, rel_path)) = info.commands.iter().next() {
+    if let Some(rel_path) = info.commands.get(&info.name).or_else(|| info.commands.values().next()) {
         let binary_name = PathBuf::from(rel_path)
             .file_name()
             .map(|n| n.to_string_lossy().to_string())

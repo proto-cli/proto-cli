@@ -9,6 +9,8 @@ pub enum PluginsAction {
     List,
     #[command(about = "Search and install plugins interactively")]
     Search,
+    #[command(about = "Browse and manage plugins in the marketplace")]
+    Marketplace,
     #[command(about = "List all available plugins from the registry")]
     ListAvailable,
     #[command(about = "Install a plugin")]
@@ -37,6 +39,7 @@ pub fn run(action: &PluginsAction) {
     match action {
         PluginsAction::List => list_plugins(),
         PluginsAction::Search => plugins::search::search_and_install(),
+        PluginsAction::Marketplace => plugins::search::marketplace(),
         PluginsAction::ListAvailable => plugins::search::list_available(),
         PluginsAction::Add { plugin } => {
             if let Err(e) = plugins::install::install_plugin(plugin) {
@@ -58,7 +61,7 @@ pub fn run(action: &PluginsAction) {
 }
 
 fn list_plugins() {
-    let discovered = plugins::discovery::scan_installed_plugins();
+    let discovered = plugins::discovery::scan_plugin_manifests();
 
     println!(
         "{}",
@@ -73,7 +76,7 @@ fn list_plugins() {
             "Run 'proto plugins add <name>' to install a plugin.".style(style::Theme::MUTED)
         );
     } else {
-        for (info, _binary) in &discovered {
+        for (info, _binary, registered) in &discovered {
             let commands_str: Vec<String> = info.commands.keys().cloned().collect();
             println!(
                 "  {} {} {}",
@@ -87,6 +90,7 @@ fn list_plugins() {
                 commands_str.join(", ").style(style::Theme::SUCCESS)
             );
             println!("    {}", info.description.style(style::Theme::MUTED));
+            if !registered { println!("    {}", "Manifest found, but executable is missing. Run `proto plugins update <name>` or reinstall.".style(style::Theme::WARN)); }
         }
     }
 
